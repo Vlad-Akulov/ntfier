@@ -18,8 +18,16 @@ enum class Platform(val label: String) {
     YOUTUBE("YouTube") {
         override fun profileUrl(handle: String) = "https://www.youtube.com/@$handle"
         override fun newestPost(handle: String): Long {
-            val id = Parsers.youtubeChannelId(get(profileUrl(handle), mapOf("User-Agent" to DESKTOP_AGENT)))
-            return Parsers.youtube(get("https://www.youtube.com/feeds/videos.xml?channel_id=$id"))
+            val desktop = mapOf("User-Agent" to DESKTOP_AGENT)
+            val id = Parsers.youtubeChannelId(get(profileUrl(handle), desktop))
+            return runCatching {
+                Parsers.youtube(get("https://www.youtube.com/feeds/videos.xml?channel_id=$id"))
+            }.getOrElse {
+                // The feed has outages, so fall back to the public uploads list and the video's own page.
+                val list = get("https://www.youtube.com/playlist?list=UU${id.drop(2)}", desktop)
+                val video = Parsers.youtubeFirstVideoId(list)
+                Parsers.youtubeVideoDate(get("https://www.youtube.com/watch?v=$video", desktop))
+            }
         }
     },
     TIKTOK("TikTok") {

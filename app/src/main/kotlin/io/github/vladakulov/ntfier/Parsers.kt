@@ -26,6 +26,18 @@ object Parsers {
         },
     )
 
+    private val listedVideo = Regex(""""(?:videoId|contentId)":"([\w-]{11})"""")
+    private val videoDate = Regex("""(?:itemprop="datePublished" content=|"publishDate":)"([^"]+)"""")
+
+    /** The first video in a channel's uploads list, which is ordered newest first. */
+    fun youtubeFirstVideoId(playlist: String): String =
+        listedVideo.find(playlist)?.groupValues?.get(1) ?: error("no videos in uploads list")
+
+    fun youtubeVideoDate(page: String): Long {
+        val value = videoDate.find(page)?.groupValues?.get(1) ?: error("no date on video page")
+        return OffsetDateTime.parse(value).toInstant().toEpochMilli()
+    }
+
     /** Reads the profile embed page. A TikTok video ID holds its creation time in the top 32 bits. */
     fun tiktok(html: String): Long {
         val key = html.indexOf("\"videoList\":[")

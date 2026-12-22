@@ -21,6 +21,12 @@ class ParsersTest {
         assertEquals(id, Parsers.youtubeChannelId(html))
     }
 
+    @Test fun youtubeFallbackReadsListAndVideoDate() {
+        assertEquals("abcdefghijk", Parsers.youtubeFirstVideoId("""{"contentId":"abcdefghijk"}"""))
+        val page = """<meta itemprop="datePublished" content="2024-12-31T16:00:00-08:00">"""
+        assertEquals(1735689600000L, Parsers.youtubeVideoDate(page))
+    }
+
     @Test fun tiktokTakesTheNewestVideoNotTheFirst() {
         val older = 1700000000L shl 32
         val newer = 1710000000L shl 32

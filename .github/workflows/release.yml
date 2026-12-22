@@ -16,6 +16,10 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      # Reuses one throwaway key, so temporary builds can install over each other.
+      - uses: actions/cache@v4
+        if: env.KEYSTORE_B64 == ''
+        with: { path: ~/.android/debug.keystore, key: debug-keystore }
       - name: Test parsers
         run: gradle :app:testDebugUnitTest
       - name: Build temporary APK (no signing key yet)
