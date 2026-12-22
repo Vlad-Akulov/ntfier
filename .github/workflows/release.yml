@@ -18,11 +18,11 @@ jobs:
         with: { gradle-version: '8.9' }
       - name: Test parsers
         run: gradle :app:testDebugUnitTest
-      - name: Compile check (no signing key yet)
+      - name: Build temporary APK (no signing key yet)
         if: env.KEYSTORE_B64 == ''
         run: |
           gradle :app:assembleDebug
-          echo "::warning::Add the KEYSTORE_B64 secret, then run this workflow again to publish a release."
+          cp app/build/outputs/apk/debug/app-debug.apk "ntfier-1.0.$GITHUB_RUN_NUMBER-temporary.apk"
       - name: Build signed APK
         if: env.KEYSTORE_B64 != ''
         run: |
@@ -30,7 +30,11 @@ jobs:
           KEYSTORE_FILE="$RUNNER_TEMP/release.p12" gradle :app:assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "ntfier-1.0.$GITHUB_RUN_NUMBER.apk"
       - name: Publish release
-        if: env.KEYSTORE_B64 != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" ntfier-*.apk --target "$GITHUB_SHA" --generate-notes
+        run: |
+          notes="Signed with the permanent key."
+          if [ -z "$KEYSTORE_B64" ]; then
+            notes="Temporary build with a throwaway key. Uninstall it before installing a later version."
+          fi
+          gh release create "v1.0.$GITHUB_RUN_NUMBER" ntfier-*.apk --target "$GITHUB_SHA" --notes "$notes"

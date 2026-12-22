@@ -14,5 +14,6 @@ These sites have no common official API, so a check can be blocked or break. The
 "Couldn't check" instead of reporting nothing new.
 
 ## Releases
-Every push to `main` builds. A release is published when the `KEYSTORE_B64` repository secret holds a
+Every push to `main` builds. Until the `KEYSTORE_B64` repository secret is set, releases are temporary builds
+that must be uninstalled before updating. The secret holds a
 base64 PKCS12 keystore (alias and passwords: `ntfier`). Keep that key: updates need the same one.
