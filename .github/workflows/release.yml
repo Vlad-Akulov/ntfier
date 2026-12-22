@@ -17,10 +17,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - name: Test parsers
-        run: |
-          curl -sSfLo json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
-          javac -cp json.jar -d testout app/src/main/java/io/github/vladakulov/ntfier/Parsers.java test/ParsersTest.java
-          java -cp json.jar:testout io.github.vladakulov.ntfier.ParsersTest
+        run: gradle :app:testDebugUnitTest
       - name: Compile check (no signing key yet)
         if: env.KEYSTORE_B64 == ''
         run: |
