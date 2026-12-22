@@ -44,6 +44,22 @@ enum class Platform(val label: String) {
     abstract fun newestPost(handle: String): Long
 }
 
+/** Says what a refusal looks like, to tell a bot challenge from a badly formed request. */
+private fun describeRefusal(connection: HttpURLConnection): String {
+    val body = runCatching {
+        connection.errorStream?.bufferedReader()?.use { reader ->
+            val start = CharArray(4000)
+            String(start, 0, reader.read(start).coerceAtLeast(0))
+        }
+    }.getOrNull().orEmpty()
+    val server = connection.getHeaderField("server") ?: "unknown"
+    return if (connection.getHeaderField("cf-mitigated") == "challenge" || "Just a moment" in body) {
+        "bot challenge, server $server"
+    } else {
+        "no challenge marker, server $server"
+    }
+}
+
 /** One request, no retries: if a site refuses, the app says so. */
 private fun get(url: String, headers: Map<String, String> = emptyMap()): String {
     val connection = URL(url).openConnection() as HttpURLConnection
@@ -56,7 +72,7 @@ private fun get(url: String, headers: Map<String, String> = emptyMap()): String 
         when (val code = connection.responseCode) {
             200 -> Unit
             404 -> error("account not found")
-            401, 403, 429 -> error("blocked by site ($code)")
+            401, 403, 429 -> error("blocked by site ($code, ${describeRefusal(connection)})")
             else -> error("site error $code")
         }
         return connection.inputStream.use { input ->
