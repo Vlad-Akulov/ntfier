@@ -21,6 +21,9 @@ import java.io.IOException
 import java.util.concurrent.Executors
 import org.json.JSONException
 
+// Opening the app rechecks an account only after this long, to avoid hitting rate limits.
+private const val AUTO_CHECK_GAP = 15 * 60 * 1000L
+
 private val HANDLE = Regex("[A-Za-z0-9._-]{1,60}")
 
 class MainActivity : Activity() {
@@ -50,7 +53,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         render()
-        refresh()
+        val now = System.currentTimeMillis()
+        accounts.filter { now - it.attempted >= AUTO_CHECK_GAP }.forEach(::check)
     }
 
     override fun onDestroy() {
@@ -63,6 +67,7 @@ class MainActivity : Activity() {
     private fun check(account: Account) {
         if (account.checking) return
         account.checking = true
+        account.attempted = System.currentTimeMillis()
         render()
         pool.execute {
             val result = runCatching { account.platform.newestPost(account.handle) }

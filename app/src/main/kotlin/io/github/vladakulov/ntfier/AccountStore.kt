@@ -12,6 +12,7 @@ data class Account(
     var seen: Long = 0,
     var checked: Long = 0,
     var error: String = "",
+    var attempted: Long = 0,
     var checking: Boolean = false,
 ) {
     val isNew get() = latest > seen
@@ -31,6 +32,7 @@ class AccountStore(context: Context) {
                 o.optLong("seen"),
                 o.optLong("checked"),
                 o.optString("error"),
+                o.optLong("attempted"),
             )
         }
     }.getOrDefault(mutableListOf())
@@ -45,7 +47,8 @@ class AccountStore(context: Context) {
                     .put("latest", it.latest)
                     .put("seen", it.seen)
                     .put("checked", it.checked)
-                    .put("error", it.error),
+                    .put("error", it.error)
+                    .put("attempted", it.attempted),
             )
         }
         prefs.edit().putString("accounts", out.toString()).apply()

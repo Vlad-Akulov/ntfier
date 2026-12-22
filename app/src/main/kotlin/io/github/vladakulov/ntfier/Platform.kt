@@ -7,6 +7,10 @@ import java.net.URL
 private const val AGENT =
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
 
+// YouTube's desktop page carries the channel's feed link, which the app reads.
+private const val DESKTOP_AGENT =
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+
 // The app ID that Instagram's own website sends.
 private const val INSTAGRAM_APP_ID = "936619743392459"
 
@@ -14,7 +18,7 @@ enum class Platform(val label: String) {
     YOUTUBE("YouTube") {
         override fun profileUrl(handle: String) = "https://www.youtube.com/@$handle"
         override fun newestPost(handle: String): Long {
-            val id = Parsers.youtubeChannelId(get(profileUrl(handle)))
+            val id = Parsers.youtubeChannelId(get(profileUrl(handle), mapOf("User-Agent" to DESKTOP_AGENT)))
             return Parsers.youtube(get("https://www.youtube.com/feeds/videos.xml?channel_id=$id"))
         }
     },

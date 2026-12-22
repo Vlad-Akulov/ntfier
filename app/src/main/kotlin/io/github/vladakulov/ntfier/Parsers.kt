@@ -6,7 +6,9 @@ import org.json.JSONObject
 
 /** Turns each site's response into the time of the newest post, in epoch milliseconds. */
 object Parsers {
+    // Tried in order. Each names the page's own channel, not one it merely links to.
     private val channelIdPatterns = listOf(
+        Regex("""feeds/videos\.xml\?channel_id=(UC[\w-]{22})"""),
         Regex("""<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})""""),
         Regex(""""externalId":"(UC[\w-]{22})""""),
     )

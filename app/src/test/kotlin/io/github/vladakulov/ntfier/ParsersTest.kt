@@ -15,6 +15,12 @@ class ParsersTest {
         assertEquals(id, Parsers.youtubeChannelId("\"externalId\":\"$id\""))
     }
 
+    @Test fun youtubeReadsTheFeedLink() {
+        val id = "UC" + "b".repeat(22)
+        val html = """<link href="https://www.youtube.com/feeds/videos.xml?channel_id=$id">"""
+        assertEquals(id, Parsers.youtubeChannelId(html))
+    }
+
     @Test fun tiktokTakesTheNewestVideoNotTheFirst() {
         val older = 1700000000L shl 32
         val newer = 1710000000L shl 32
