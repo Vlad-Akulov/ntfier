@@ -52,24 +52,14 @@ enum class Platform(val label: String) {
     abstract fun newestPost(handle: String): Long
 }
 
-/** Says what a refusal looks like, to tell a bot challenge from a badly formed request. */
-private fun describeRefusal(connection: HttpURLConnection): String {
-    val body = runCatching {
-        connection.errorStream?.bufferedReader()?.use { reader ->
-            val start = CharArray(4000)
-            String(start, 0, reader.read(start).coerceAtLeast(0))
-        }
-    }.getOrNull().orEmpty()
-    val server = connection.getHeaderField("server") ?: "unknown"
-    return if (connection.getHeaderField("cf-mitigated") == "challenge" || "Just a moment" in body) {
-        "bot challenge, server $server"
-    } else {
-        "no challenge marker, server $server"
-    }
-}
+/** The last thing a site sent on this thread, kept so a failed check can be inspected. */
+class Response(val url: String, val summary: String, val body: String)
+
+val lastResponse = ThreadLocal<Response>()
 
 /** One request, no retries: if a site refuses, the app says so. */
 private fun get(url: String, headers: Map<String, String> = emptyMap()): String {
+    lastResponse.remove()
     val connection = URL(url).openConnection() as HttpURLConnection
     connection.connectTimeout = 8000
     connection.readTimeout = 8000
@@ -77,13 +67,8 @@ private fun get(url: String, headers: Map<String, String> = emptyMap()): String 
     connection.setRequestProperty("Accept-Language", "en-CA,en;q=0.9")
     headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
     try {
-        when (val code = connection.responseCode) {
-            200 -> Unit
-            404 -> error("account not found")
-            401, 403, 429 -> error("blocked by site ($code, ${describeRefusal(connection)})")
-            else -> error("site error $code")
-        }
-        return connection.inputStream.use { input ->
+        val code = connection.responseCode
+        val body = (if (code < 400) connection.inputStream else connection.errorStream)?.use { input ->
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(16384)
             while (true) {
@@ -93,6 +78,20 @@ private fun get(url: String, headers: Map<String, String> = emptyMap()): String 
                 if (out.size() > 8_000_000) error("page too large")
             }
             out.toString("UTF-8")
+        }.orEmpty()
+        // Only these headers: others can carry cookies, which should not be copied around.
+        val shown = listOf("server", "content-type", "cf-mitigated", "cf-ray")
+            .mapNotNull { name -> connection.getHeaderField(name)?.let { "$name: $it" } }
+        lastResponse.set(Response(url, (listOf("HTTP $code") + shown).joinToString("\n"), body.take(100_000)))
+        when (code) {
+            200 -> return body
+            404 -> error("account not found")
+            401, 403, 429 -> {
+                val challenge = connection.getHeaderField("cf-mitigated") == "challenge" || "Just a moment" in body
+                val kind = if (challenge) "bot challenge" else "no challenge marker"
+                error("blocked by site ($code, $kind, server ${connection.getHeaderField("server") ?: "unknown"})")
+            }
+            else -> error("site error $code")
         }
     } finally {
         connection.disconnect()

@@ -14,6 +14,7 @@ data class Account(
     var error: String = "",
     var attempted: Long = 0,
     var checking: Boolean = false,
+    var response: Response? = null, // Not saved.
 ) {
     val isNew get() = latest > seen
 }

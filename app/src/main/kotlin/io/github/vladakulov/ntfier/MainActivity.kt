@@ -3,12 +3,17 @@ package io.github.vladakulov.ntfier
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.text.format.DateUtils
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -70,9 +75,12 @@ class MainActivity : Activity() {
         account.attempted = System.currentTimeMillis()
         render()
         pool.execute {
+            lastResponse.remove()
             val result = runCatching { account.platform.newestPost(account.handle) }
+            val response = lastResponse.get()
             runOnUiThread {
                 account.checking = false
+                account.response = if (result.isFailure) response else null
                 result.onSuccess { newest ->
                     // The first successful check is the baseline, so it is not marked new.
                     if (account.checked == 0L) account.seen = newest
@@ -117,6 +125,9 @@ class MainActivity : Activity() {
         } else if (account.error.isNotEmpty()) {
             val last = if (account.checked > 0) " (last good check ${ago(account.checked)})" else ""
             addView(text("Couldn't check: ${account.error}$last", 13f))
+            account.response?.let { response ->
+                addView(button("Show response") { showResponse(response) })
+            }
         }
         setOnClickListener { open(account) }
         setOnLongClickListener {
@@ -135,6 +146,34 @@ class MainActivity : Activity() {
         } catch (e: ActivityNotFoundException) {
             toast("No app can open this link")
         }
+    }
+
+    /** Draws what the site sent, with scripts and further loading turned off. */
+    private fun showResponse(response: Response) {
+        val page = WebView(this).apply {
+            settings.javaScriptEnabled = false
+            settings.blockNetworkLoads = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+            }
+            loadDataWithBaseURL(null, response.body, "text/html", "UTF-8", null)
+        }
+        val details = "${response.url}\n${response.summary}"
+        val form = column().apply {
+            setPadding(dp(16), dp(8), dp(16), 0)
+            addView(text(details, 12f).apply { setTextIsSelectable(true) })
+            addView(page, LinearLayout.LayoutParams(-1, dp(360)))
+        }
+        AlertDialog.Builder(this)
+            .setView(form)
+            .setPositiveButton("Copy text") { _, _ ->
+                val clip = ClipData.newPlainText("response", "$details\n\n${response.body.take(20_000)}")
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun confirmRemove(account: Account) {
